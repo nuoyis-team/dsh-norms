@@ -27,7 +27,7 @@
 
 | 工具 | 作用 |
 | --- | --- |
-| `norms_read` | 按优先级读规则链；可指定单个路径或会话名。只读 |
+| `norms_read` | 按优先级读规则链；可指定单个路径、会话名，或 `topic="..."` 读取插件内置主题规范。只读 |
 | `norms_rule` | 把一条总规则追加到根 `AGENTS.md`，归一化空白、去重、备份 |
 | `norms_status` | AGENTS 规则数、更改记录模块数、公共区与 MCP 目录、会话根目录、根目录散落文件、未登记模块 |
 | `norms_py_audit` | 给单个 Python 文件打公共性分并列出扣分行。只读 |
@@ -86,10 +86,11 @@ AGENTS.md 只保留规则区块，模块登记与最近写入放在 `更改记�
 | `moduleFile` | `更改记录.md` | 模块登记与变更记录；AGENTS.md 不再放模块索引 |
 | `toolkitDir` | `toolkit` | 项目级工具包目录（相对工作区） |
 | `agentsTemplate` | `assets/AGENTS.md` | 插件包内的 AGENTS.md 模板 |
+| `topicsDir` | `assets/topics` | 插件包内的主题规范目录 |
 | `installAgentsTemplate` | `true` | 自动把模板区块写入工作区根 AGENTS.md，规则区块保留 |
 | `autoToolkit` | `true` | 插件加载时自动复制缺失的 toolkit 文件 |
 | `threshold` | `85` | 公共性门槛，严格大于 |
-| `maxExtraChars` | `4000` | 注入系统提示的额外区域内容预算 |
+| `maxExtraChars` | `0` | 注入系统提示的额外区域内容预算；0 = 不在提示里内联 |
 | `maxRuleChars` | `500` | 单条规则上限 |
 | `logKeep` | `20` | “最近写入”保留条数 |
 | `injectPrompt` | `true` | 是否注入规则链摘要 |
@@ -107,3 +108,9 @@ AGENTS.md 只保留规则区块，模块登记与最近写入放在 `更改记�
 - 不扫描 `python-public/archive/` 的大量项目副本；只统计 `pypub/` 与 `mcp/` 下的 `.py`。
 - `norms_py_register` 拒绝 `__init__.py`，请登记它引用的具体模块。
 - 根目录散落文件只在 `norms_status` 报告，不自动搬动；归置仍用 `python-public/tools/organize_by_session.py`。
+
+## 主题规范（渐进披露）
+
+模板只保留最小核心，详细规则按主题拆分到 `assets/topics/*.md`。系统提示只列出主题名和读取入口，agent 需要时调用 `norms_read(topic="...")`。这样避免根 `AGENTS.md` 越写越长，也避免每次请求都把全部规范带入上下文。
+
+主题文件是插件包资源，不复制到工作区；升级插件即更新。`norms_read` 对主题名做白名单校验，防止路径穿越。

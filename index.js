@@ -43,12 +43,14 @@ const DEFAULTS = {
   autoToolkit: true,
   /** 插件包内的 AGENTS.md 模板（相对包根）。 */
   agentsTemplate: 'assets/AGENTS.md',
+  /** 插件包内的主题规范目录（相对包根）。 */
+  topicsDir: 'assets/topics',
   /** 工作区没有 AGENTS.md 时自动复制模板；已有文件不覆盖。 */
   installAgentsTemplate: true,
   /** Python 公共性门槛：必须严格大于此值才允许登记。 */
   threshold: 85,
-  /** 注入系统提示的额外区域内容总预算（字符）。 */
-  maxExtraChars: 4000,
+  /** 注入系统提示的额外区域内容总预算（字符）；0 = 不在提示里内联区域内容。 */
+  maxExtraChars: 0,
   /** 单条规则最大字符数。 */
   maxRuleChars: 500,
   /** “最近写入”保留条数。 */
@@ -76,7 +78,7 @@ function resolveConfig(config = {}) {
   if (!Array.isArray(cfg.sessionDirs)) cfg.sessionDirs = [...DEFAULTS.sessionDirs]
   cfg.sessionDirs = cfg.sessionDirs.filter(item => typeof item === 'string' && item.trim() !== '')
   if (!Number.isFinite(cfg.threshold)) cfg.threshold = DEFAULTS.threshold
-  if (!Number.isFinite(cfg.maxExtraChars) || cfg.maxExtraChars < 200) cfg.maxExtraChars = DEFAULTS.maxExtraChars
+  if (!Number.isFinite(cfg.maxExtraChars) || cfg.maxExtraChars < 0) cfg.maxExtraChars = DEFAULTS.maxExtraChars
   if (!Number.isFinite(cfg.maxRuleChars) || cfg.maxRuleChars < 20) cfg.maxRuleChars = DEFAULTS.maxRuleChars
   if (!Number.isFinite(cfg.logKeep) || cfg.logKeep < 1) cfg.logKeep = DEFAULTS.logKeep
   if (!Number.isFinite(cfg.maxScanBytes) || cfg.maxScanBytes < 1000) cfg.maxScanBytes = DEFAULTS.maxScanBytes
@@ -175,12 +177,11 @@ function buildPromptIndex(ctx, cfg, agent) {
     lines.push(`4. 本次会话根文档：${sessionHint}`)
     lines.push('')
     lines.push('执行约束：')
-    lines.push('- 用户重点强调、要求长期生效的总规则 → norms_rule（或让用户用 /rule）写入根 AGENTS.md；不要只记在对话里。')
-    lines.push(`- 新写或改动公共 Python 前先 norms_py_audit；公共性严格大于 ${cfg.threshold} 才允许 norms_py_register，登记只在 ${normalizePath(cfg.moduleFile)} 里记一行路径与分数，不复制 API。`)
-    lines.push(`- 只服务本次会话的脚本留在 ${normalizePath(cfg.sessionRootDir)}/<会话名>/，不放进公共区。`)
-    lines.push(`- 项目自用工具先查 ${normalizePath(cfg.publicDir)}/pypub/，再查 ${normalizePath(cfg.toolkitDir)}/；两边都没有才在 ${normalizePath(cfg.toolkitDir)}/<语言>/<操作>/ 新建。`)
-    lines.push(`- 会话目录分桶：文档进 ${cfg.sessionDirs[0]}/，最终代码进 ${cfg.sessionDirs[1]}/，图片（任意格式）进 ${cfg.sessionDirs[2]}/，脚本与中间产物进 ${cfg.sessionDirs[3]}/<语言>/<操作>/。`)
-    lines.push(`- 一次性产物放 ${normalizePath(cfg.sessionRootDir)}/<会话名>/out/；根目录只允许 AGENTS.md、${normalizePath(cfg.moduleFile)} 与目录。`)
+    lines.push('- 用户当前指令优先；本文件与旧规则不得覆盖用户的新要求。')
+    lines.push(`- 长期规则用 norms_rule 写入根 AGENTS.md；公共 Python 改动前先 norms_py_audit，严格大于 ${cfg.threshold} 才 norms_py_register。`)
+    lines.push('- 详细规范按需读取：先 norms_read(topic="index") 看目录，再读具体主题。')
+    const topics = listTopics(cfg)
+    if (topics.length > 0) lines.push(`- 可用主题：${topics.join('、')}`)
 
     let budget = cfg.maxExtraChars
     for (const extra of extras) {
@@ -250,6 +251,28 @@ function sessionRootPath(cwd, cfg, agent, name) {
 
 /** 插件包根目录（toolkit 模板随包分发）。 */
 const PACKAGE_ROOT = dirname(fileURLToPath(import.meta.url))
+
+/** 主题名只允许 ASCII 短横线格式，防止路径穿越。 */
+const TOPIC_NAME = /^[a-z0-9][a-z0-9-]*$/
+
+/** 插件包内的主题文件路径；非法主题名返回 undefined。 */
+function topicFilePath(cfg, name) {
+  const topic = String(name ?? '').trim()
+  if (!TOPIC_NAME.test(topic)) return undefined
+  return join(PACKAGE_ROOT, cfg.topicsDir, `${topic}.md`)
+}
+
+/** 列出插件包内可用主题（按文件名排序）。 */
+function listTopics(cfg) {
+  try {
+    return readdirSync(join(PACKAGE_ROOT, cfg.topicsDir))
+      .filter(name => name.endsWith('.md'))
+      .map(name => name.slice(0, -3))
+      .sort()
+  } catch {
+    return []
+  }
+}
 
 function walkFiles(dir, base = dir) {
   const files = []
@@ -415,12 +438,13 @@ export function apply(ctx, config = {}) {
   if (cfg.tool) {
     ctx.tools.register({
       name: 'norms_read',
-      description: '按优先级读取工作区规范链：根 AGENTS.md → Config.ruleDirs 指定目录 → 公共区 README → 会话根文档。只读。',
+      description: '按优先级读取工作区规范链，或按 topic 读取插件内置规范主题（先 topic="index" 看目录）。只读。',
       parameters: {
         type: 'object',
         properties: {
           path: { type: 'string', description: '可选：只读这一个文件或目录（目录取其中 AGENTS.md）。' },
           session: { type: 'string', description: '可选：会话名，用于定位 session/<会话名>/ROOT.md。' },
+          topic: { type: 'string', description: '可选：读取插件内置主题规范，如 index、folder-format、mirror-sources、env-startup、env-config；与 path 二选一。' },
           full: { type: 'boolean', description: 'true 时不截断内容。' },
         },
         required: [],
@@ -433,6 +457,7 @@ export function apply(ctx, config = {}) {
             sources: { type: 'array' },
             threshold: { type: 'number' },
             workspace: { type: 'string' },
+            topics: { type: 'array' },
           },
           required: ['sources', 'workspace'],
         },
@@ -452,7 +477,20 @@ export function apply(ctx, config = {}) {
         const full = args?.full === true
         const limit = full ? 200000 : 6000
         const sources = []
-        if (args?.path !== undefined) {
+        const topics = listTopics(cfg)
+        if (args?.topic !== undefined) {
+          const topic = String(args.topic).trim()
+          const file = topicFilePath(cfg, topic)
+          const content = file === undefined ? undefined : readIfExists(file, limit)
+          sources.push({
+            priority: 0,
+            label: `插件规范主题：${topic}`,
+            path: file === undefined ? `dsh-norms://${cfg.topicsDir}/${topic}.md` : normalizePath(file),
+            exists: content !== undefined,
+            bytes: content === undefined ? 0 : statSync(file).size,
+            content: content ?? `未找到主题「${topic}」。可用主题：${topics.join('、')}`,
+          })
+        } else if (args?.path !== undefined) {
           const absolute = resolve(cwd, String(args.path))
           const file = existsSync(absolute) && statSync(absolute).isDirectory() ? join(absolute, 'AGENTS.md') : absolute
           const content = readIfExists(file, limit)
@@ -511,7 +549,7 @@ export function apply(ctx, config = {}) {
             })
           }
         }
-        return { sources, threshold: cfg.threshold, workspace: normalizePath(cwd) }
+        return { sources, threshold: cfg.threshold, workspace: normalizePath(cwd), topics }
       },
     })
 

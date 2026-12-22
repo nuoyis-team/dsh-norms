@@ -20,9 +20,10 @@
         toolkitDir: toolkit
         autoToolkit: true
         agentsTemplate: assets/AGENTS.md
+        topicsDir: assets/topics
         installAgentsTemplate: true
         threshold: 85
-        maxExtraChars: 4000
+        maxExtraChars: 0
         maxRuleChars: 500
         logKeep: 20
         injectPrompt: true

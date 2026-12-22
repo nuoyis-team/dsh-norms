@@ -75,7 +75,7 @@ console.log('--- prompt head ---')
 console.log(prompt.split('\n').slice(0, 14).join('\n'))
 check('prompt 提到 AGENTS.md', prompt.includes('AGENTS.md'))
 check('prompt 提到 python-public', prompt.includes('python-public'))
-check('prompt 带出区域 README 内容', prompt.includes('放通用模块'))
+check('prompt 不内联区域 README（按需读取）', !prompt.includes('放通用模块'))
 
 // tools registered
 const names = tools.map(item => item.name).sort()
@@ -85,6 +85,8 @@ check('七个工具都注册', names.join(',') === 'norms_py_audit,norms_py_regi
 const read = await findTool('norms_read').execute({}, { agent })
 check('norms_read 返回规则链', read.sources.length >= 3 && read.sources[0].path.endsWith('AGENTS.md'))
 check('norms_read 读到公共区 README', read.sources.some(source => source.path.endsWith('README.md') && source.exists))
+const topic = await findTool('norms_read').execute({ topic: 'folder-format' }, { agent })
+check('norms_read 按主题读取', topic.sources[0].exists === true && topic.sources[0].content.includes('文件夹格式'))
 
 // rule
 const rule = await findTool('norms_rule').execute({ rule: '所有会话的产出放进 session 目录。' }, { agent })
@@ -139,7 +141,7 @@ check('/rule 成功', commandResult.kind === 'success', commandResult.text)
 // AGENTS.md / 更改记录.md contents
 const agents = readFileSync(join(root, 'AGENTS.md'), 'utf8')
 const changes = readFileSync(join(root, '更改记录.md'), 'utf8')
-check('AGENTS.md 换成插件模板', agents.includes('本文件由 dsh-norms 提供'))
+check('AGENTS.md 换成插件模板', agents.includes('本文件由 dsh-norms 维护'))
 check('旧文件已备份', readdirSync(join(root, '.norms', 'backups')).some(name => name.startsWith('AGENTS.md.')))
 check('AGENTS.md 有模板区块', agents.includes('norms:template:begin') && agents.includes('norms:template:end'))
 check('AGENTS.md 有规则区块', agents.includes('norms:rules:start') && agents.includes('命令入口也要能落盘。'))

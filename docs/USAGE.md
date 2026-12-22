@@ -5,7 +5,7 @@
 从 npm：
 
 ```text
-plugin_manager action=install_bundle target=dsh-norms@1.2.0
+plugin_manager action=install_bundle target=dsh-norms@1.3.0
 ```
 
 从本目录开发调试：
@@ -27,7 +27,7 @@ plugin_manager action=install_bundle target=<插件目录的绝对路径>
 
 | 工具 | 作用 |
 | --- | --- |
-| `norms_read` | 按优先级读规则链；可指定路径或会话名。只读 |
+| `norms_read` | 按优先级读规则链；可指定路径、会话名，或 `topic="..."` 读取插件内置主题规范。只读 |
 | `norms_rule` | 追加一条总规则到 `AGENTS.md`，归一化空白、去重、备份 |
 | `norms_status` | 规则数、模块数、公共区、MCP 区、会话目录、根目录散落文件 |
 | `norms_py_audit` | 给单个 Python 文件打公共性分并列出扣分行。只读 |
@@ -53,13 +53,28 @@ plugin_manager action=install_bundle target=<插件目录的绝对路径>
 | `agentsTemplate` | `assets/AGENTS.md` | 插件包内的 AGENTS.md 模板 |
 | `installAgentsTemplate` | `true` | 自动把模板区块写进工作区根 AGENTS.md |
 | `threshold` | `85` | 公共性门槛，严格大于 |
-| `maxExtraChars` | `4000` | 注入系统提示的额外区域内容预算 |
+| `maxExtraChars` | `0` | 注入系统提示的额外区域内容预算；0 = 不在提示里内联 |
+| `topicsDir` | `assets/topics` | 插件包内主题规范目录 |
 | `maxRuleChars` | `500` | 单条规则上限 |
 | `logKeep` | `20` | “最近写入”保留条数 |
 | `injectPrompt` | `true` | 是否注入规则链摘要 |
 | `tool` | `true` | 是否注册工具 |
 | `command` | `true` | 是否注册 `/rule` |
 | `maxScanBytes` | `400000` | 单文件审计上限 |
+
+## 主题规范（按需读取）
+
+根 `AGENTS.md` 只保留最小核心。详细规范拆在插件包 `assets/topics/`：
+
+```text
+norms_read(topic="index")          # 先看目录
+norms_read(topic="folder-format")  # 文件夹结构
+norms_read(topic="mirror-sources") # 镜像源格式
+norms_read(topic="env-startup")    # 环境启动方式
+norms_read(topic="env-config")     # 环境配置方法
+```
+
+主题文件不写进工作区，不随工作区备份；升级插件时一起更新。
 
 ## 自测
 

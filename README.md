@@ -8,7 +8,8 @@
 ## 它解决什么
 
 - **规则链**：启动时按“工作区 `AGENTS.md` → 项目 `AGENTS.md` → 项目 `toolkit/README.md` → 会话 `ROOT.md`”的顺序读取。
-- **AGENTS 模板**：根 `AGENTS.md` 由插件内置模板生成，安装或新建会话时自动写入；升级只更新模板区块，用户追加的总规则保留。
+- **最小 AGENTS 模板**：根 `AGENTS.md` 只保留规则顺序、目录边界和少量核心约束；详细规范拆到 `assets/topics/`，由 agent 通过 `norms_read(topic=...)` 按需读取，不再一次性占满上下文。
+- **主题规范**：内置 `folder-format`、`mirror-sources`、`env-startup`、`env-config`、`public-python`、`toolkit`、`session-outputs`、`release` 等主题；先读 `topic="index"`。
 - **强调规则落盘**：`norms_rule` 或 `/rule` 把长期规则写进 `AGENTS.md`，不靠对话记忆。
 - **会话根文档**：`session/<会话名>/ROOT.md` 记录目标、决定与进展。
 - **项目工具包**：`toolkit/` 随插件复制到工作区根，给项目自用脚本一个落点。
@@ -17,7 +18,7 @@
 ## 设计原则
 
 根 `AGENTS.md` 只写 AI 无法从代码和目录自行判断的规则。通用的工程常识、API 签名、
-参数列表、更新时间都不进根文件；变更和模块登记统一放在 `更改记录.md`。
+参数列表、更新时间都不进根文件；详细规范按主题放 `assets/topics/`，变更和模块登记统一放在 `更改记录.md`。
 
 ## 文档
 
