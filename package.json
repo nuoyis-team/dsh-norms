@@ -1,6 +1,6 @@
 {
   "name": "dsh-norms",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "type": "module",
   "description": "AGENTS.md-only norms for DeepSeek Harness: minimal core templates for workspaces and projects, emphasized-rule landing, and on-demand topic docs under .norms/topics or the plugin's assets/topics.",
   "author": "nuoyis/dsh-norms",

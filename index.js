@@ -1,5 +1,5 @@
 /**
- * dsh-norms 2.0 — AGENTS.md only.
+ * dsh-norms 2.1 — AGENTS.md only.
  *
  * 只做三件事：
  *   1. 维护工作区/项目的最小核心 AGENTS.md（模板区块）。

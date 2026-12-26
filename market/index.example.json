@@ -21,8 +21,8 @@
         "zh": "工作区规范化"
       },
       "description": {
-        "en": "Reads the workspace AGENTS.md first, lands emphasized rules into it, keeps a root document per session, copies a project toolkit, and audits public Python before recording path/score in 更改记录.md.",
-        "zh": "优先读取工作区 AGENTS.md，把用户强调的总规则落盘，维护 AGENTS.md 与会话 SESSION.md，并按 common 目录复用公共能力。"
+        "en": "AGENTS.md-only norms for DeepSeek Harness: minimal core templates for workspaces and projects, emphasized-rule landing, and on-demand topic docs.",
+        "zh": "只负责 AGENTS.md：工作区/项目最小核心模板、强调规则落盘、按需读取规范主题。"
       },
       "icon": "../icon.svg",
       "author": "nuoyis/dsh-norms",
@@ -35,7 +35,7 @@
         "dsh-plugin",
         "agents-md",
         "norms",
-        "python"
+        "topics"
       ],
       "metadata": {
         "keywords": [
@@ -43,15 +43,15 @@
           "dsh-plugin",
           "agents-md",
           "norms",
-          "python"
+          "topics"
         ],
         "labels": [],
         "sortKeys": {}
       },
       "versions": [
         {
-          "version": "2.0.0",
-          "publishTimestamp": 1797930261,
+          "version": "2.1.1",
+          "publishTimestamp": 1798269240,
           "source": {
             "type": "npm"
           },

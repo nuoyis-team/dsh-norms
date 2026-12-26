@@ -1,11 +1,11 @@
-# 使用说明（dsh-norms 2.0）
+# 使用说明（dsh-norms 2.1）
 
 ## 安装
 
 从 npm（发布后）：
 
 ```text
-plugin_manager action=install_bundle target=dsh-norms@2.0.0
+plugin_manager action=install_bundle target=dsh-norms@2.1.2
 ```
 
 从本目录开发调试：

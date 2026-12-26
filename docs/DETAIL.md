@@ -1,4 +1,4 @@
-# 实现细节（dsh-norms 2.0）
+# 实现细节（dsh-norms 2.1）
 
 ## 只做 AGENTS.md
 
