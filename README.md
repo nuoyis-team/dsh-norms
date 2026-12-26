@@ -1,29 +1,47 @@
-# 工作区规范化（dsh-norms）
+# dsh-norms（AGENTS.md only）
 
 > 作者：nuoyis/dsh-norms · 许可证：MIT
 
-给 DeepSeek Harness 工作区立一套可执行的规矩：规则有明确优先级，用户强调的规则会落盘，
-每个会话有自己的根文档，公共 Python 有统一的准入门槛。
+`dsh-norms` 只负责 **AGENTS.md**：工作区根 `AGENTS.md`、项目级 `AGENTS.md`，以及它们按需读取的规范主题。
 
-## 它解决什么
+## 它做什么
 
-- **规则链**：启动时按“工作区 `AGENTS.md` → 项目 `AGENTS.md` → 项目 `toolkit/README.md` → 会话 `ROOT.md`”的顺序读取。
-- **最小 AGENTS 模板**：根 `AGENTS.md` 只保留规则顺序、目录边界和少量核心约束；详细规范拆到 `assets/topics/`，由 agent 通过 `norms_read(topic=...)` 按需读取，不再一次性占满上下文。
-- **主题规范**：内置 `folder-format`、`mirror-sources`、`env-startup`、`env-config`、`public-python`、`toolkit`、`session-outputs`、`release` 等主题；先读 `topic="index"`。
-- **强调规则落盘**：`norms_rule` 或 `/rule` 把长期规则写进 `AGENTS.md`，不靠对话记忆。
-- **会话根文档**：`session/<会话名>/ROOT.md` 记录目标、决定与进展。
-- **项目工具包**：`toolkit/` 随插件复制到工作区根，给项目自用脚本一个落点。
-- **公共 Python 准入**：先审计公共性，严格大于 85 才登记；只记路径与分数，不复制 API。
+- **最小核心模板**：工作区与项目的 `AGENTS.md` 只保留规则顺序、目录边界和少量核心约束。
+- **按需主题**：详细规范放 `assets/topics/`（插件内置）或 `.norms/topics/`（工作区/项目本地），用 `norms_read(topic="...")` 读取。
+- **规则落盘**：用户强调的长期规则用 `norms_rule` 或 `/rule` 写入 `AGENTS.md` 的 `norms:rules` 区块，自动去重并备份。
+- **项目模板**：`norms_project action=ensure path=<项目目录>` 生成最小项目 `AGENTS.md`；已有文件不覆盖。
 
-## 设计原则
+## 不再负责
 
-根 `AGENTS.md` 只写 AI 无法从代码和目录自行判断的规则。通用的工程常识、API 签名、
-参数列表、更新时间都不进根文件；详细规范按主题放 `assets/topics/`，变更和模块登记统一放在 `更改记录.md`。
+不注册 Python 审计/登记、会话根文档或 toolkit 复制工具。这些能力应从本插件移除，交给独立插件或项目脚本。
+
+## 规则顺序
+
+1. 用户当前指令
+2. 工作区 `AGENTS.md`
+3. 项目 `AGENTS.md`
+4. `.norms/topics/` 或插件 `assets/topics/` 的按需主题
+
+## 能力使用顺序与上下文规则
+
+1. 先按 `AGENTS.md` 中的规则
+2. 已安装的 `skills`（`skill` 工具/技能目录）
+3. 公共库（根 `common/lib`、`Middleware/public`、工作区 `common/lib`）
+4. 都没有才自己写代码/脚本；可复用代码回写 `common/`
+
+每个新会话第 1 次对话不压缩；第 2 次起每次用户发消息前先做一次上下文压缩。
+
+## 目录模板
+
+- 根 `common/`：所有工作区共享的 config/lib/mcp/scripts/tests/templates。
+- 工作区 `common/`：本工作区共享。
+- 会话 `session/<会话名>/`：`inputs/文档`、`inputs/代码`、`.tmp/`、`AGENTS.md`、`README.md`、`SESSION.md`；最终交付物放 `文档/`、`代码/`、`图/`。
+- 新会话从 `common/templates/session/` 复制骨架。
 
 ## 文档
 
-- [使用说明](docs/USAGE.md)：安装、工具、配置、发布
-- [实现细节](docs/DETAIL.md)：规则链、托管区块、公共性评分
+- [使用说明](docs/USAGE.md)：安装、工具、配置
+- [实现细节](docs/DETAIL.md)：模板、规则区块、主题读取
 
 ## 许可证
 
