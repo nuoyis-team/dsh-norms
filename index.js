@@ -10,7 +10,7 @@
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, posix, relative, resolve, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appendRule, applyTemplate, parseRules, readText } from './lib/agentsmd.js'
 
@@ -48,6 +48,31 @@ const TEXT_BLOCK = text => [{ type: 'text', text }]
 
 function normalizePath(value) {
   return String(value ?? '').replace(/\\/g, '/')
+}
+
+/**
+ * 是否禁止写入的系统根目录：
+ * - Windows：任意盘符根目录（`C:\`、`D:\` …），尤其 C 盘根目录
+ * - macOS / Linux：`/`（含挂载卷根目录）
+ * 可用第二个参数注入平台，便于跨平台自测。
+ */
+export function isForbiddenRoot(target, platform = process.platform) {
+  if (typeof target !== 'string' || target.trim() === '') return false
+  if (platform === 'win32') {
+    const normalized = target.replace(/\//g, '\\')
+    const resolved = win32.resolve(normalized)
+    const root = win32.parse(resolved).root
+    return root !== '' && resolved.toLowerCase() === root.toLowerCase()
+  }
+  return posix.resolve(String(target)) === '/'
+}
+
+/** 拒绝写入系统根目录时的统一提示。 */
+export function forbiddenRootMessage(target, platform = process.platform) {
+  const where = platform === 'win32'
+    ? 'Windows 禁止写入 C:\\ 根目录及其他盘符根目录'
+    : 'macOS/Linux 禁止写入 / 根目录'
+  return `拒绝写入系统根目录（${normalizePath(target)}）：${where}，请改用工作区或用户目录。`
 }
 
 function displayPath(cwd, absolute) {
@@ -135,16 +160,10 @@ function buildPromptIndex(ctx, cfg, agent) {
     const topics = listTopics(cwd, cfg)
     const lines = [
       '## 规范化入口（dsh-norms）',
-      '1. 用户当前指令（最高优先级）',
-      `2. 工作区 AGENTS.md：${normalizePath(agentsPath)}${existsSync(agentsPath) ? `（追加规则 ${rules.length} 条）` : '（缺失）'}`,
-      '3. 项目 AGENTS.md：norms_project(action="ensure", path="<项目>") 创建；norms_read(path="<项目>/AGENTS.md") 读取',
-      '4. 详细规范：先 norms_read(topic="index") 看目录，再按需读取主题',
-      '5. 目录：根/工作区 `common/`（config/lib/mcp/scripts/tests）；会话 `session/<名>/`（inputs、.tmp、AGENTS.md、README.md、SESSION.md）',
+      `规则：用户当前指令 > 工作区 AGENTS.md（${normalizePath(agentsPath)}${existsSync(agentsPath) ? `，追加规则 ${rules.length} 条` : '，缺失'}）> 项目/会话 AGENTS.md > 按需主题。`,
+      '详细规范按需读取：先 norms_read(topic="index") 看目录，不要一次全部加载。',
     ]
     if (topics.length > 0) lines.push(`可用主题：${topics.join('、')}`)
-    lines.push('', '核心：用户当前指令优先；旧规则、记忆或交接单不得覆盖新要求；详细规则按需加载。',
-      '能力顺序：先 AGENTS.md 规则 → 已安装 skills → 公共 Python 库 → 都没有才自己写代码/脚本；不要重复造轮子。',
-      '上下文：每个新会话第 1 次对话不压缩；第 2 次起每次用户发消息前先压缩一次（自动压缩由 compaction-basic / dsh-live-compact 负责；未自动触发时先 /compact）。')
     return lines.join('\n')
   } catch (error) {
     ctx.logger?.warn?.(`dsh-norms: prompt section degraded: ${error?.message ?? error}`)
@@ -155,6 +174,9 @@ function buildPromptIndex(ctx, cfg, agent) {
 function ensureAgentsTemplate(cwd, cfg, templateName = cfg.agentsTemplate) {
   const source = join(PACKAGE_ROOT, templateName)
   const target = join(cwd, 'AGENTS.md')
+  if (isForbiddenRoot(cwd)) {
+    return { source: normalizePath(source), target: normalizePath(target), action: 'blocked', missing: false, reason: forbiddenRootMessage(cwd) }
+  }
   const result = { source: normalizePath(source), target: normalizePath(target), action: 'kept', missing: !existsSync(source) }
   if (result.missing) return result
   const template = readIfExists(source, 200000)
@@ -187,7 +209,10 @@ export function apply(ctx, config = {}) {
     try {
       const wd = ctx.workingDirectory ?? ctx.get?.('workingDirectory')
       const base = wd?.defaultDirectory
-      if (typeof base === 'string' && base.trim() !== '') ensureAgentsTemplate(base, cfg)
+      if (typeof base === 'string' && base.trim() !== '') {
+        const applied = ensureAgentsTemplate(base, cfg)
+        if (applied.action === 'blocked') ctx.logger?.warn?.(`dsh-norms: ${applied.reason}`)
+      }
     } catch (error) {
       ctx.logger?.warn?.(`dsh-norms: workspace template skipped: ${error?.message ?? error}`)
     }
@@ -195,7 +220,10 @@ export function apply(ctx, config = {}) {
       const dispose = ctx.on('agent/created', ({ agent }) => {
         try {
           const base = workspaceOf(ctx, agent)
-          if (typeof base === 'string' && base.trim() !== '') ensureAgentsTemplate(base, cfg)
+          if (typeof base === 'string' && base.trim() !== '') {
+            const applied = ensureAgentsTemplate(base, cfg)
+            if (applied.action === 'blocked') ctx.logger?.warn?.(`dsh-norms: ${applied.reason}`)
+          }
         } catch (error) {
           ctx.logger?.warn?.(`dsh-norms: workspace template skipped: ${error?.message ?? error}`)
         }
@@ -232,6 +260,7 @@ export function apply(ctx, config = {}) {
             if (raw === '') return { kind: 'error', text: '用法：/rule <规则文本>' }
             try {
               const cwd = await cwdForTool(ctx, invocation)
+              if (isForbiddenRoot(cwd)) return { kind: 'error', text: forbiddenRootMessage(cwd) }
               const agentsPath = join(cwd, 'AGENTS.md')
               const result = appendRule(agentsPath, raw, {
                 maxRuleChars: cfg.maxRuleChars,
@@ -368,6 +397,7 @@ export function apply(ctx, config = {}) {
         const rule = args?.rule
         if (typeof rule !== 'string' || rule.trim() === '') throw new Error('norms_rule 需要非空 rule')
         const cwd = await cwdForTool(ctx, exec)
+        if (isForbiddenRoot(cwd)) throw new Error(forbiddenRootMessage(cwd))
         return appendRule(join(cwd, 'AGENTS.md'), rule, {
           maxRuleChars: cfg.maxRuleChars,
           backupDir: backupDir(cwd),
@@ -473,6 +503,7 @@ export function apply(ctx, config = {}) {
           const content = readIfExists(target, 200000)
           return { action: 'read', path: normalizePath(target), exists: content !== undefined, content }
         }
+        if (isForbiddenRoot(projectDir)) throw new Error(forbiddenRootMessage(projectDir))
         if (existsSync(target)) {
           return { action: 'ensure', path: normalizePath(target), exists: true, created: false, changed: false }
         }

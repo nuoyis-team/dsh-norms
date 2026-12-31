@@ -1,11 +1,11 @@
-# 使用说明（dsh-norms 2.1）
+# 使用说明（dsh-norms 2.2）
 
 ## 安装
 
 从 npm（发布后）：
 
 ```text
-plugin_manager action=install_bundle target=dsh-norms@2.1.2
+plugin_manager action=install_bundle target=dsh-norms@2.2.0
 ```
 
 从本目录开发调试：
@@ -42,7 +42,17 @@ plugin_manager action=install_bundle target=<插件目录的绝对路径>
 norms_read(topic="index")
 ```
 
-内置主题目前包括：`folder-format`、`mirror-sources`、`env-startup`、`env-config`、`session-outputs`、`release`。
+内置主题目前包括：`workflow`、`template-fill`、`folder-format`、`session-layout`、`mirror-sources`、`env-startup`、`env-config`、`session-outputs`、`release`。
+
+## 系统根目录保护
+
+- Windows 禁止写入盘符根目录（尤其 `C:\`），macOS/Linux 禁止写入 `/`。
+- 工作区根是上述目录时，插件加载不会写入 `AGENTS.md` / `.norms/`；`norms_rule`、`/rule`、`norms_project action=ensure` 会直接报错拒绝。
+- 请把工作区放在用户目录或项目子目录下再使用。
+
+## 模板红线
+
+根 `AGENTS.md` 已写入四条核心约束：用户当前指令优先；用户提供的模板文件只读、只有填写资格且保持原有格式；版面不确定先问用户；禁止写入系统根目录。完整示例与自检清单见 `norms_read(topic="template-fill")`。
 
 ## 配置
 

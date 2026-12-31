@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply } from '../index.js'
+import { apply, isForbiddenRoot } from '../index.js'
 
 const root = mkdtempSync(join(tmpdir(), 'norms-apply-'))
 writeFileSync(join(root, 'AGENTS.md'), '# 测试工作区\n\n原有内容必须原样保留。\n', 'utf8')
@@ -46,6 +46,7 @@ check('注册 prompt section', sections.length === 1 && sections[0].name === 'no
 const prompt = sections[0].text({ agent })
 check('prompt 提到 AGENTS.md', prompt.includes('AGENTS.md'))
 check('prompt 提到按需主题', prompt.includes('norms_read(topic="index")'))
+check('prompt 不再内联能力顺序/上下文细节', !prompt.includes('能力顺序') && !prompt.includes('每次用户发消息前'))
 
 // tools
 const names = tools.map(item => item.name).sort()
@@ -67,6 +68,10 @@ check('norms_read 读取本地主题', topic.sources[0].exists === true && topic
 // plugin topic
 const pluginTopic = await findTool('norms_read').execute({ topic: 'folder-format' }, { agent })
 check('norms_read 读取插件主题', pluginTopic.sources[0].exists === true && pluginTopic.sources[0].content.includes('文件夹格式'))
+const fillTopic = await findTool('norms_read').execute({ topic: 'template-fill' }, { agent })
+check('template-fill 主题存在且写明只填写不改模板', fillTopic.sources[0].exists === true && fillTopic.sources[0].content.includes('禁止任何途径修改模板') && fillTopic.sources[0].content.includes('A4 8–12 页'))
+const workflowTopic = await findTool('norms_read').execute({ topic: 'workflow' }, { agent })
+check('workflow 主题存在', workflowTopic.sources[0].exists === true && workflowTopic.sources[0].content.includes('能力顺序'))
 
 // status
 const status = await findTool('norms_status').execute({}, { agent })
@@ -87,9 +92,56 @@ const commandResult = await commands[0].handler({ agent, rawInput: '命令入口
 check('/rule 成功', commandResult.kind === 'success', commandResult.text)
 
 const agents = readFileSync(join(root, 'AGENTS.md'), 'utf8')
-check('AGENTS.md 换成最小模板', agents.includes('本文件由 dsh-norms 维护'))
+check('AGENTS.md 换成最小模板（≤1KB）', agents.includes('只留硬规则') && readFileSync(new URL('../assets/AGENTS.md', import.meta.url)).length <= 1024, `bytes=${readFileSync(new URL('../assets/AGENTS.md', import.meta.url)).length}`)
 check('AGENTS.md 有模板区块', agents.includes('norms:template:begin') && agents.includes('norms:template:end'))
 check('AGENTS.md 有规则区块', agents.includes('norms:rules:start') && agents.includes('命令入口也要能落盘。'))
+check('AGENTS.md 写明模板只读保格式规则', agents.includes('用户提供的模板文件禁止以任何途径修改') && agents.includes('填后保持原有格式不变'))
+check('AGENTS.md 写明版面不确定先问用户', agents.includes('版面、纸张、页数、方向不确定时先问用户') && agents.includes('A4 8–12 页'))
+check('AGENTS.md 写明禁止写入系统根目录', agents.includes('禁止写入系统根目录') && agents.includes('Windows 禁止 `C:\\`') && agents.includes('macOS/Linux 禁止 `/`'))
+
+// 禁止写入系统根目录：路径判定（跨平台注入）
+check('Windows C 盘根目录被禁止', isForbiddenRoot('C:\\', 'win32') && isForbiddenRoot('C:/', 'win32') && isForbiddenRoot('D:\\', 'win32'))
+check('Windows 普通目录允许', !isForbiddenRoot('C:\\Users\\nuoyi', 'win32') && !isForbiddenRoot('D:\\work', 'win32'))
+check('macOS/Linux 根目录被禁止', isForbiddenRoot('/', 'darwin') && isForbiddenRoot('/', 'linux'))
+check('macOS/Linux 普通目录允许', !isForbiddenRoot('/Users/nuoyi', 'darwin') && !isForbiddenRoot('/home/nuoyi', 'linux'))
+
+// 工具层拦截：用假 ctx 把 cwd 指向根目录，norms_rule 必须拒绝（不触碰磁盘）
+if (process.platform === 'win32') {
+  const fakeRoot = 'Z:\\'
+  const guardSections = []
+  const guardTools = []
+  const guardCtx = {
+    logger: { warn: () => {} },
+    get(name) {
+      if (name === 'workingDirectory') {
+        return { defaultDirectory: root, get: () => fakeRoot, ensure: async () => fakeRoot }
+      }
+      return undefined
+    },
+    inject(_deps, callback) {
+      callback({ systemPrompt: { section: section => guardSections.push(section) }, commands: { register: () => {} } })
+      return { dispose() {} }
+    },
+    tools: { register: definition => guardTools.push(definition) },
+    effect(fn) { return fn() },
+  }
+  apply(guardCtx, {})
+  const guardAgent = { id: 'guard-agent', session: { header: { cwd: fakeRoot } } }
+  let ruleBlocked = false
+  try {
+    await guardTools.find(item => item.name === 'norms_rule').execute({ rule: '不应写入根目录' }, { agent: guardAgent })
+  } catch (error) {
+    ruleBlocked = String(error?.message ?? error).includes('拒绝写入系统根目录')
+  }
+  check('norms_rule 拒绝写入系统根目录', ruleBlocked)
+  let projectBlocked = false
+  try {
+    await guardTools.find(item => item.name === 'norms_project').execute({ action: 'ensure', path: fakeRoot }, { agent: guardAgent })
+  } catch (error) {
+    projectBlocked = String(error?.message ?? error).includes('拒绝写入系统根目录')
+  }
+  check('norms_project 拒绝写入系统根目录', projectBlocked)
+}
 
 console.log(`\nworkspace: ${root}`)
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`)

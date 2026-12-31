@@ -1,4 +1,4 @@
-# 实现细节（dsh-norms 2.1）
+# 实现细节（dsh-norms 2.2）
 
 ## 只做 AGENTS.md
 
@@ -8,6 +8,7 @@
 
 - 工作区模板：`assets/AGENTS.md`，写入工作区根。
 - 项目模板：`assets/project-AGENTS.md`，由 `norms_project action=ensure` 写入项目目录。
+- 工作区模板控制在 1 KB 以内（约 1,018 字节），只保留规则顺序和硬规则；能力顺序、交付自检、会话流程、上下文压缩等细则拆到 `workflow` 主题，模板填写红线细则拆到 `template-fill` 主题。
 
 两个模板都使用同一组 marker：
 
@@ -34,9 +35,17 @@
 
 ## 系统提示
 
-`norms:index` 只输出规则顺序、`AGENTS.md` 路径与主题名，不内联主题正文。详细内容由 agent 在需要时调用 `norms_read`。
+`norms:index` 只输出规则顺序、`AGENTS.md` 路径与主题名，不内联主题正文，也不重复 `AGENTS.md` 里的规则正文。详细内容由 agent 在需要时调用 `norms_read`。
+
+## 写入边界
+
+- `isForbiddenRoot()` 判定目标目录是否为系统根目录：Windows 为任意盘符根目录（`C:\`、`D:\` …），macOS/Linux 为 `/`。
+- 自动写入工作区模板（`ensureAgentsTemplate`）遇到根目录时返回 `blocked`，不创建 `AGENTS.md`、`.norms/` 或任何文件，并输出警告。
+- `norms_rule`、`/rule` 与 `norms_project action=ensure` 遇到根目录时拒绝执行并返回明确提示；只读操作不受影响。
+- 根模板同时写明这条硬规则，让 AI 在任意操作中都遵守。
 
 ## 边界
 
 - 不写凭据、机器私有路径；这些放 `AGENTS.local.md`。
 - 不自动改写已有项目 `AGENTS.md`；`norms_project ensure` 遇到已存在文件会返回 `exists: true, changed: false`。
+- 插件只写入工作区/项目目录下的 `AGENTS.md` 与 `.norms/` 备份；不碰用户提供的业务模板文件。
