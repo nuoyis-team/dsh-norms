@@ -92,12 +92,13 @@ const commandResult = await commands[0].handler({ agent, rawInput: '命令入口
 check('/rule 成功', commandResult.kind === 'success', commandResult.text)
 
 const agents = readFileSync(join(root, 'AGENTS.md'), 'utf8')
-check('AGENTS.md 换成最小模板（≤1KB）', agents.includes('只留硬规则') && readFileSync(new URL('../assets/AGENTS.md', import.meta.url)).length <= 1024, `bytes=${readFileSync(new URL('../assets/AGENTS.md', import.meta.url)).length}`)
+check('AGENTS.md 换成最小模板（约 1KB）', agents.includes('硬规则；细节按需读') && readFileSync(new URL('../assets/AGENTS.md', import.meta.url)).length <= 1100, `bytes=${readFileSync(new URL('../assets/AGENTS.md', import.meta.url)).length}`)
 check('AGENTS.md 有模板区块', agents.includes('norms:template:begin') && agents.includes('norms:template:end'))
 check('AGENTS.md 有规则区块', agents.includes('norms:rules:start') && agents.includes('命令入口也要能落盘。'))
-check('AGENTS.md 写明模板只读保格式规则', agents.includes('用户提供的模板文件禁止以任何途径修改') && agents.includes('填后保持原有格式不变'))
+check('AGENTS.md 写明模板只读保格式规则', agents.includes('用户提供的模板文件禁止以任何途径修改') && agents.includes('填后保持原格式'))
 check('AGENTS.md 写明版面不确定先问用户', agents.includes('版面、纸张、页数、方向不确定时先问用户') && agents.includes('A4 8–12 页'))
-check('AGENTS.md 写明禁止写入系统根目录', agents.includes('禁止写入系统根目录') && agents.includes('Windows 禁止 `C:\\`') && agents.includes('macOS/Linux 禁止 `/`'))
+check('AGENTS.md 写明禁止写入系统根目录', agents.includes('禁止写入系统根目录') && agents.includes('Windows 盘符根目录') && agents.includes('macOS/Linux /') && agents.includes('自测数据'))
+check('folder-format 主题写入根目录事故教训', pluginTopic.sources[0].content.includes('C:\\hclaw') && pluginTopic.sources[0].content.includes('C:\\selftest-data') && pluginTopic.sources[0].content.includes('pwd -W'))
 
 // 禁止写入系统根目录：路径判定（跨平台注入）
 check('Windows C 盘根目录被禁止', isForbiddenRoot('C:\\', 'win32') && isForbiddenRoot('C:/', 'win32') && isForbiddenRoot('D:\\', 'win32'))

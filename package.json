@@ -1,6 +1,6 @@
 {
   "name": "dsh-norms",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "type": "module",
   "description": "AGENTS.md-only norms for DeepSeek Harness: 1KB core templates, root-directory write guard, template-fill red lines, emphasized-rule landing, and on-demand topic docs.",
   "author": "nuoyis/dsh-norms",

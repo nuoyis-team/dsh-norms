@@ -1,4 +1,4 @@
-# 实现细节（dsh-norms 2.2）
+# 实现细节（dsh-norms 2.2.1）
 
 ## 只做 AGENTS.md
 
@@ -8,7 +8,7 @@
 
 - 工作区模板：`assets/AGENTS.md`，写入工作区根。
 - 项目模板：`assets/project-AGENTS.md`，由 `norms_project action=ensure` 写入项目目录。
-- 工作区模板控制在 1 KB 以内（约 1,018 字节），只保留规则顺序和硬规则；能力顺序、交付自检、会话流程、上下文压缩等细则拆到 `workflow` 主题，模板填写红线细则拆到 `template-fill` 主题。
+- 工作区模板约 1 KB（约 1,051 字节），只保留规则顺序和硬规则；能力顺序、交付自检、会话流程、上下文压缩等细则拆到 `workflow` 主题，模板填写红线细则拆到 `template-fill` 主题。
 
 两个模板都使用同一组 marker：
 
@@ -42,7 +42,8 @@
 - `isForbiddenRoot()` 判定目标目录是否为系统根目录：Windows 为任意盘符根目录（`C:\`、`D:\` …），macOS/Linux 为 `/`。
 - 自动写入工作区模板（`ensureAgentsTemplate`）遇到根目录时返回 `blocked`，不创建 `AGENTS.md`、`.norms/` 或任何文件，并输出警告。
 - `norms_rule`、`/rule` 与 `norms_project action=ensure` 遇到根目录时拒绝执行并返回明确提示；只读操作不受影响。
-- 根模板同时写明这条硬规则，让 AI 在任意操作中都遵守。
+- 根模板同时写明这条硬规则，让 AI 在任意操作中都遵守：不止 `AGENTS.md`，工具安装、下载解压、缓存、自测数据也不得落在盘符根目录或 `/`。
+- `folder-format` 主题记录了真实事故教训：`pwd -W` 在 MSYS bash 不可用导致变量退化成 `/selftest-data`，Windows 程序据此在 `C:\selftest-data` 建目录；主题给出相对路径写法、根目录拒绝兜底与收尾自检。
 
 ## 边界
 

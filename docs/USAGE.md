@@ -1,11 +1,11 @@
-# 使用说明（dsh-norms 2.2）
+# 使用说明（dsh-norms 2.2.1）
 
 ## 安装
 
 从 npm（发布后）：
 
 ```text
-plugin_manager action=install_bundle target=dsh-norms@2.2.0
+plugin_manager action=install_bundle target=dsh-norms@2.2.1
 ```
 
 从本目录开发调试：
@@ -47,8 +47,10 @@ norms_read(topic="index")
 ## 系统根目录保护
 
 - Windows 禁止写入盘符根目录（尤其 `C:\`），macOS/Linux 禁止写入 `/`。
+- 覆盖任何 AI / 子代理 / 脚本 / 工具的行为：工具安装、下载解压、缓存、日志、自测数据都不得到根目录；临时产物只进会话 `.tmp/`。
 - 工作区根是上述目录时，插件加载不会写入 `AGENTS.md` / `.norms/`；`norms_rule`、`/rule`、`norms_project action=ensure` 会直接报错拒绝。
 - 请把工作区放在用户目录或项目子目录下再使用。
+- 路径写法、根目录拒绝兜底与收尾检查见 `norms_read(topic="folder-format")`。
 
 ## 模板红线
 
