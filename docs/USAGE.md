@@ -16,6 +16,19 @@ plugin_manager action=install_bundle target=<插件目录的绝对路径>
 
 目录安装会变成 link；修改 `index.js` 或 `assets/` 后，重新调用 `plugin_manager set_plugin` 或重装即可生效。
 
+## 测试通过后切回线上版
+
+开发调试用目录安装即可，但**每次安装完毕、测试确认正常后，必须切回线上发布版**，避免 profile 依赖本机绝对路径，保证备份和迁移可用：
+
+```text
+plugin_manager action=remove_bundle target=dsh-norms
+plugin_manager action=install_bundle target=dsh-norms@<已发布版本号>
+```
+
+- 切回后检查 `~/.dsh/profiles/<profile>/package.json`：依赖应为版本号（如 `"dsh-norms": "2.2.1"`），不是 `link:...`；`node_modules/dsh-norms` 应是普通目录而不是符号链接。
+- 若 `remove_bundle` 后 `node_modules/dsh-norms` 仍残留旧 symlink 导致 pnpm 报 `EPERM: rename`，手动删掉该 symlink（只删链接本身，不要删源码目录）后重试 `install_bundle target=dsh-norms@<版本>`。
+- 最后调用一次 `norms_status` 确认线上版本已加载（AGENTS 字节数、规则数、可用主题正常）。
+
 ## 工具
 
 | 工具 | 作用 |
